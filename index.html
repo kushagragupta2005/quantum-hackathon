@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BB84 QKD Simulator - Team Heckers</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b0f1a;color:#e6e9f2;margin:0;padding:24px;max-width:1000px;margin:auto}
+h1{color:#ff8a3d;margin-bottom:4px}.sub{color:#9aa3b8;margin-top:0}
+.controls{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:#141a2b;padding:14px;border-radius:10px}
+button{background:#ff8a3d;border:0;color:#111;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer}
+table{border-collapse:collapse;width:100%;margin-top:16px;font-size:14px}td,th{border:1px solid #273047;padding:4px;text-align:center}
+th{background:#141a2b}.ok{background:#12351f}.bad{background:#4a1616}.drop{opacity:.35}
+.stats{display:flex;gap:16px;margin-top:16px}.card{background:#141a2b;padding:12px 16px;border-radius:10px;flex:1}
+.big{font-size:28px;font-weight:800}.warn{color:#ff5c5c}.good{color:#4ade80}
+</style></head><body>
+<h1>BB84 Quantum Key Distribution Simulator</h1>
+<p class="sub">Team Heckers, VIT Chennai | Track 3: Quantum Cryptography</p>
+<div class="controls">
+<label>Photons: <input id="n" type="range" min="8" max="64" value="16" oninput="nv.textContent=this.value"> <span id="nv">16</span></label>
+<label><input id="eve" type="checkbox"> Eve (intercept-and-resend) mode</label>
+<button onclick="run()">Send photons</button>
+</div>
+<div class="stats">
+<div class="card">Sifted key length<div class="big" id="klen">-</div></div>
+<div class="card">QBER<div class="big" id="qber">-</div></div>
+<div class="card">Verdict<div class="big" id="verdict">-</div></div>
+</div>
+<table id="t"></table>
+<p class="sub">How it works: Alice sends random bits in random bases (+ rectilinear, × diagonal). Bob measures in random bases. They publicly compare bases and keep only matching ones (sifting). If Eve measures in transit, she picks the wrong basis half the time and disturbs the photon, so about 25% of the sifted bits disagree. A QBER above ~11% means abort: someone is listening.</p>
+<script>
+const pol={'+':['→','↑'],'×':['↗','↖']};
+const r=()=>Math.random()<.5?0:1, b=()=>Math.random()<.5?'+':'×';
+function measure(bit,sendB,measB){return sendB===measB?bit:r();}
+function run(){
+ const n=+document.getElementById('n').value, eve=document.getElementById('eve').checked;
+ let rows=[['#','Alice bit','Alice basis','Photon','Eve basis','Bob basis','Bob bit','Kept?','Match?']], kept=0, err=0;
+ for(let i=0;i<n;i++){
+  const a=r(), ab=b(); let bit=a, basis=ab, eb='-';
+  if(eve){eb=b(); bit=measure(bit,basis,eb); basis=eb;}
+  const bb=b(), bob=measure(bit,basis,bb), keep=ab===bb, ok=a===bob;
+  if(keep){kept++; if(!ok) err++;}
+  rows.push([i+1,a,ab,pol[ab][a],eb,bb,bob,keep?'yes':'no',keep?(ok?'✔':'✘'):'']);
+ }
+ const t=document.getElementById('t');
+ t.innerHTML=rows.map((row,i)=>{const cls=i==0?'':(row[7]==='no'?'drop':(row[8]==='✔'?'ok':'bad'));
+  const tag=i==0?'th':'td'; return `<tr class="${cls}">`+row.map(c=>`<${tag}>${c}</${tag}>`).join('')+'</tr>'}).join('');
+ const q=kept?err/kept:0;
+ document.getElementById('klen').textContent=kept;
+ document.getElementById('qber').textContent=(q*100).toFixed(1)+'%';
+ const v=document.getElementById('verdict');
+ v.textContent=q>0.11?'Eavesdropper detected - abort':'Channel secure';
+ v.className='big '+(q>0.11?'warn':'good');
+}
+run();
+</script></body></html>
